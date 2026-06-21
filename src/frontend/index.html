@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Headroom Multi-Agent MCP UI</title>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                margin: 0;
+                padding: 0;
+                background: #f5f7fb;
+                color: #111;
+            }
+            header {
+                background: #1f2937;
+                color: #fff;
+                padding: 16px;
+            }
+            main {
+                padding: 16px;
+                max-width: 960px;
+                margin: 0 auto;
+            }
+            section {
+                background: #fff;
+                border: 1px solid #d1d5db;
+                border-radius: 12px;
+                padding: 16px;
+                margin-bottom: 16px;
+            }
+            h1,
+            h2 {
+                margin: 0 0 12px 0;
+            }
+            label {
+                display: block;
+                font-weight: 600;
+                margin-bottom: 4px;
+            }
+            input,
+            textarea,
+            select,
+            button {
+                width: 100%;
+                box-sizing: border-box;
+                margin-bottom: 12px;
+                padding: 10px;
+                border-radius: 8px;
+                border: 1px solid #cbd5e1;
+            }
+            button {
+                width: auto;
+                cursor: pointer;
+                background: #2563eb;
+                color: #fff;
+                border: none;
+                transition: background 0.2s ease;
+            }
+            button:hover {
+                background: #1d4ed8;
+            }
+            .row {
+                display: grid;
+                gap: 16px;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            }
+            .row > div {
+                display: flex;
+                flex-direction: column;
+            }
+            pre {
+                background: #f3f4f6;
+                padding: 12px;
+                border-radius: 8px;
+                overflow-x: auto;
+            }
+            .small {
+                font-size: 0.95rem;
+                color: #4b5563;
+            }
+            .status-line {
+                display: inline-block;
+                margin-right: 12px;
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <h1>Headroom Multi-Agent MCP UI</h1>
+            <p class="small">
+                Frontend pour un système multi-agent léger avec API REST et
+                format MCP de messages.
+            </p>
+        </header>
+        <main>
+            <section>
+                <h2>Agent status</h2>
+                <div id="status"></div>
+                <button id="refresh-status">Refresh agents</button>
+            </section>
+
+            <section>
+                <h2>Send a task</h2>
+                <textarea
+                    id="task-input"
+                    rows="3"
+                    placeholder="Task description"></textarea>
+                <button id="send-task">Send task to user agent</button>
+            </section>
+
+            <section>
+                <h2>Send MCP-style message</h2>
+                <div class="row">
+                    <div>
+                        <label for="message-from">From</label>
+                        <input id="message-from" value="http" />
+                    </div>
+                    <div>
+                        <label for="message-to">To</label>
+                        <select id="message-to"></select>
+                    </div>
+                </div>
+                <label for="message-body">Body (JSON)</label>
+                <textarea id="message-body" rows="4">
+{"type":"task","payload":"Hello from frontend"}</textarea
+                >
+                <button id="send-message">Send message</button>
+            </section>
+
+            <section>
+                <h2>History</h2>
+                <button id="refresh-history">Refresh history</button>
+                <pre id="history-output">Loading history...</pre>
+            </section>
+
+            <section>
+                <h2>Instructions</h2>
+                <p class="small">
+                    Utilisez le formulaire ci-dessus pour envoyer des tâches au
+                    <code>user</code> agent ou envoyer un message MCP à
+                    n'importe quel agent.
+                </p>
+            </section>
+        </main>
+
+        <script>
+            async function loadStatus() {
+                const res = await fetch('/status');
+                const data = await res.json();
+                const status = document.getElementById('status');
+                status.innerHTML = data.agents
+                    ? data.agents
+                          .map(
+                              (agent) =>
+                                  `<span class="status-line">• ${agent}</span>`,
+                          )
+                          .join('')
+                    : 'No agents available.';
+
+                const select = document.getElementById('message-to');
+                select.innerHTML = data.agents
+                    ? data.agents
+                          .map(
+                              (agent) =>
+                                  `<option value="${agent}">${agent}</option>`,
+                          )
+                          .join('')
+                    : '<option value="">No agents</option>';
+            }
+
+            async function loadHistory() {
+                const res = await fetch('/history');
+                const data = await res.json();
+                const output = document.getElementById('history-output');
+                output.textContent = JSON.stringify(data, null, 2);
+            }
+
+            async function sendTask() {
+                const task = document.getElementById('task-input').value.trim();
+                if (!task) return alert('Task is required');
+                await fetch('/task', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ task }),
+                });
+                document.getElementById('task-input').value = '';
+                await loadHistory();
+            }
+
+            async function sendMessage() {
+                const from = document
+                    .getElementById('message-from')
+                    .value.trim();
+                const to = document.getElementById('message-to').value;
+                let body;
+                try {
+                    body = JSON.parse(
+                        document.getElementById('message-body').value,
+                    );
+                } catch (err) {
+                    return alert('Body must be valid JSON');
+                }
+                await fetch('/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ from, to, body }),
+                });
+                await loadHistory();
+            }
+
+            document
+                .getElementById('refresh-status')
+                .addEventListener('click', loadStatus);
+            document
+                .getElementById('refresh-history')
+                .addEventListener('click', loadHistory);
+            document
+                .getElementById('send-task')
+                .addEventListener('click', sendTask);
+            document
+                .getElementById('send-message')
+                .addEventListener('click', sendMessage);
+
+            loadStatus();
+            loadHistory();
+        </script>
+    </body>
+</html>

@@ -1,0 +1,9 @@
+{
+    "dependencies": {
+        "headroom-ai": "^0.22.4"
+    },
+    "scripts": {
+        "start": "node src/index.js",
+        "test": "node test/run_tests.js"
+    }
+}
